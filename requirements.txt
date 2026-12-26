@@ -1,1 +1,1 @@
-ibott-robot-manager
+ibott-robot-manager==2.0.4

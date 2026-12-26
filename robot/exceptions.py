@@ -1,73 +1,62 @@
 from robot_manager.exceptions import RobotException
+from robot_manager.flow import RobotFlow
+
+MAX_RETRIES = 3
 
 
-class BusinessException(RobotException):
-    """Inherits from RobotException class.
-    BusinessException is raised when the robot is doing something wrong.
-
-    Arguments:
-        robot: Robot instance
-        message: Message sent to the user.
-        next_action:  Next action when the exception is raised.
-    """
-
-    def __init__(self, *args, **kwargs):
-        super.__init__(*args, **kwargs)
-
-    def process_exception(self):
-        """
-        Overwrite the process_exception method from RobotException class.
-        Write action when a Business exception occurs
-        :param: None
-        :return: None
-        """
-        # send log to robot manager console.
-        self.robot.Log.business_exception(self.message)
-        # Process exception
-        if self.next_action == "retry":
-            self.retry(3)
-        elif self.next_action == "restart":
-            self.restart(3)
-        elif self.next_action == "go_to_node":
-            self.go_to_node("end", 3)
-        elif self.next_action == "skip":
-            self.skip()
-        elif self.next_action == "stop":
-            self.stop()
-        else:
-            raise Exception("Invalid next_action")
-
-
-class SystemException(RobotException):
-    """Inherits from RobotException class.
-    SystemException is raised when the robot is doing something wrong.
+class FlowException(RobotException):
+    """Decides what the robot does after an exception.
 
     Arguments:
         robot: Robot instance
         message: Message sent to the user.
-        next_action:  Next action when the exception is raised.
+        next_action: "retry", "restart", "skip", "stop" or the name of a node of the flow.
+
+    "retry" and "restart" are limited to MAX_RETRIES. Afterwards the execution fails.
+    When next_action is the name of a node, that node must move on to the next item:
+    going back to it does not count as a retry.
     """
-    def __init__(self, *args, **kwargs):
-        super.__init__(*args, **kwargs)
+
+    def send_log(self):
+        raise NotImplementedError
 
     def process_exception(self):
-        """Overwrite the process_exception method from RobotException class.
-        Write action when a Business exception occurs
-        :param: None
-        :return: None"""
-        self.robot.Log.system_exception(self.message)
-        # send log to robot manager console.
-        # Process exception
+        self.send_log()
         if self.next_action == "retry":
-            self.retry(3)
+            self.retry(MAX_RETRIES - 1)
         elif self.next_action == "restart":
-            self.restart(3)
-        elif self.next_action == "go_to_node":
-            self.go_to_node("end", 3)
+            self.restart(MAX_RETRIES - 1)
         elif self.next_action == "skip":
             self.skip()
+            self.node.retry_times = 0
+            # The skipped node returned nothing: do not reuse the data of a previous item.
+            if self.robot.node:
+                self.robot.node.args = None
         elif self.next_action == "stop":
             self.stop()
         else:
-            raise Exception("Invalid next_action")
+            self.go_to(self.next_action)
 
+    def go_to(self, node_name):
+        """Continue the flow in the given node, without data from the failed one."""
+        target = RobotFlow.get_node(node_name)
+        if target is None:
+            raise ValueError(f"Invalid next_action: {node_name}")
+        self.node.exception = None
+        self.node.retry_times = 0
+        target.args = None
+        self.robot.node = target
+
+
+class BusinessException(FlowException):
+    """Raise it when the data or the business rules do not allow to continue."""
+
+    def send_log(self):
+        self.robot.log.business_exception(str(self.message))
+
+
+class SystemException(FlowException):
+    """Raise it when an application or the environment fails."""
+
+    def send_log(self):
+        self.robot.log.system_exception(str(self.message))

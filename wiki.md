@@ -789,28 +789,24 @@ depending on the implementation in the process exception method.
 **Exception Handling**: Careful use of these actions in exception handling allows for more resilient, flexible, and maintainable robotic processes
 
 #### Example of a Process Exception Method:
+The template already includes `BusinessException` and `SystemException` in `robot/exceptions.py`.
+`next_action` accepts `retry`, `restart`, `skip`, `stop` or the name of any node of the flow.
 ```python
 from robot_manager.exceptions import RobotException
+
+
 class SystemException(RobotException):
-    
-    def _init__(self, *args, **kwargs):
-        super.__init__(*args, **kwargs)
+
     def process_exception(self):
-       #send log to robot manager console.
-       self.robot.Log.business_exception(self.message)
-       #Process exception
-       if self.next_action == "retry":
-          self.retry(max_retry_times=3)
-       elif self.next_action == "restart":
-          self.restart(max_retry_times=3)
-       elif self.next_action == "go_to_node":
-          self.go_to_node(next_node ="end", max_retry_times=3)
-       elif self.next_action == "skip":
-          self.skip()
-       elif self.next_action == "stop":
-          self.stop()
-       else:
-          raise Exception("Invalid next_action")
+        # send log to robot manager console.
+        self.robot.log.system_exception(str(self.message))
+        # Process exception
+        if self.next_action == "retry":
+            self.retry(max_retry_times=2)
+        elif self.next_action == "stop":
+            self.stop()
+        else:
+            raise ValueError(f"Invalid next_action: {self.next_action}")
 ```
 
 #### Arguments for Both Exceptions
@@ -826,7 +822,7 @@ from .exceptions import BusinessException
 try:
     # Your code here
 except:
-    raise BusinessException(self, Message="Loggin fail", next_action= "retry"  )
+    raise BusinessException(self, message="Login failed", next_action="retry")
 ```
 
 

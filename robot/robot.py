@@ -1,4 +1,4 @@
-rom random import random
+import random
 
 from robot_manager.base import Bot
 from robot_manager.flow import RobotFlow
@@ -6,7 +6,11 @@ from .flow import Nodes
 
 class Robot(Bot):
     def __init__(self, **kwargs):
-        # Initialize the base class (Bot)
+        # The console always sends a token. Without it, the robot runs locally.
+        kwargs.setdefault("disabled", kwargs.get("token") is None)
+        kwargs["params"] = kwargs.get("params") or {}
+        self.parameters = kwargs["params"]
+        # Bot.__init__ runs the whole flow: declare your attributes before this line.
         super().__init__(**kwargs)
 
     @RobotFlow(node=Nodes.StartNode, children='initial_check')

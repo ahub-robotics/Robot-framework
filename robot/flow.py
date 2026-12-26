@@ -4,16 +4,14 @@ New nodes should heritage from the base class RobotNode.
 RobotNode is the base class for all robot nodes.
 To use your custom node class you must register in the enum class Nodes.
 
-Run function:
---------------
-You can also override function run for default framework nodes.
-Default implementation of run:
+get_next function:
+------------------
+The Bot class executes each node and then calls get_next to know which one follows.
+Override it in your node class to change where the flow goes.
+Default implementation of get_next:
 
-    def run(self, robot, *args, **kwargs):
-        data = self.method(robot, *args, **kwargs)
-
-        if self.next_node:
-            self.next_node.run(robot, data)
+    def get_next(self, *args):
+        return self.next_node
 
 """
 
@@ -26,8 +24,6 @@ class Nodes(Enum):
     OperationNode = OperationClass
     EndNode = EndClass
     ConditionNode = ConditionClass
-    OnTrue = OnTrueClass
-    OnFalse = OnFalseClass
 
 
 class Conditions(Enum):
